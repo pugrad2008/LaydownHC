@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crane Planner — Site Layout Tool</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #e8eaf0;
+    --muted: #8b90a7;
+    --accent: #f5a623;
+    --accent2: #3b82f6;
+    --danger: #ef4444;
+    --success: #22c55e;
+    --panel: 320px;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #sidebar {
+    width: var(--panel);
+    min-width: var(--panel);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #sidebar-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  #sidebar-header h1 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  #sidebar-header p {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  #sidebar-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+    padding-left: 2px;
+  }
+  .panel-section {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+  }
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    width: 100%;
+  }
+  .btn:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.25); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
+  .btn.primary:hover { background: #f0b843; }
+  .btn.danger { border-color: var(--danger); color: var(--danger); }
+  .btn.danger:hover { background: rgba(239,68,68,0.1); }
+  .btn.active { background: rgba(245,166,35,0.15); border-color: var(--accent); color: var(--accent); }
+  input[type=range] {
+    width: 100%; accent-color: var(--accent); height: 4px;
+    appearance: none; background: var(--border2); border-radius: 2px; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance: none; width: 14px; height: 14px; background: var(--accent);
+    border-radius: 50%; cursor: pointer;
+  }
+  input[type=number], input[type=text], select {
+    width: 100%; background: var(--bg); border: 1px solid var(--border2);
+    color: var(--text); border-radius: 4px; padding: 6px 8px;
+    font-family: inherit; font-size: 12px;
+  }
+  select option { background: var(--bg); }
+  label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 4px; margin-top: 8px; }
+  label:first-child { margin-top: 0; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row input { flex: 1; }
+  #main {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #080a10;
+  }
+  #canvas-wrap {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #canvas {
+    position: absolute;
+    top: 0; left: 0;
+    cursor: crosshair;
+    display: block;
+  }
+  #toolbar {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 8px 12px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    z-index: 10;
+  }
+  .tool-btn {
+    padding: 6px 12px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+  .tool-btn:hover { color: var(--text); border-color: var(--border2); }
+  .tool-btn.active { color: var(--accent); border-color: var(--accent); background: rgba(245,166,35,0.08); }
+  .tool-sep { width: 1px; height: 20px; background: var(--border); }
+  #coords {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    pointer-events: none;
+  }
+  #opacity-bar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+    z-index: 10;
+    min-width: 180px;
+  }
+  #opacity-bar .label { color: var(--muted); margin-bottom: 4px; }
+  .crane-list-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .crane-list-item:hover { border-color: var(--border2); }
+  .crane-list-item.selected { border-color: var(--accent); }
+  .crane-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .crane-info { flex: 1; }
+  .crane-name { color: var(--text); font-weight: 600; }
+  .crane-sub { color: var(--muted); font-size: 10px; }
+  .crane-del { color: var(--muted); cursor: pointer; padding: 2px 4px; }
+  .crane-del:hover { color: var(--danger); }
+  .stat-row { display: flex; justify-content: space-between; font-size: 11px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-key { color: var(--muted); }
+  .stat-val { color: var(--accent); font-weight: 600; }
+  #drop-overlay {
+    position: absolute; inset: 0;
+    background: rgba(245,166,35,0.08);
+    border: 2px dashed var(--accent);
+    border-radius: 8px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    z-index: 100;
+    pointer-events: none;
+  }
+  .notice {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+    padding: 8px;
+    border: 1px dashed var(--border2);
+    border-radius: 4px;
+    text-align: center;
+  }
+  #google-map { position: absolute; inset: 0; z-index: 0; }
+  #canvas-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  #crane-canvas { position: absolute; inset: 0; z-index: 2; }
+  #pdf-canvas-container {
+    position: absolute; inset: 0; z-index: 1;
+    display: flex; align-items: flex-start; justify-content: flex-start;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  #pdf-canvas-container canvas {
+    position: absolute;
+    transform-origin: top left;
+  }
+  .map-hint {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .map-hint h2 { font-size: 14px; color: var(--muted); letter-spacing: 0.06em; margin-bottom: 8px; }
+  .map-hint p { font-size: 11px; color: rgba(139,144,167,0.6); }
+  .tag {
+    display: inline-block;
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: rgba(245,166,35,0.15);
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-left: 6px;
+  }
+  #scale-display {
+    position: absolute;
+    bottom: 60px;
+    right: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div id="sidebar">
+  <div id="sidebar-header">
+    <h1>Crane Planner <span class="tag">Beta</span></h1>
+    <p>Site layout & lift radius tool</p>
+  </div>
+  <div id="sidebar-body">
+
+    <!-- PDF Upload -->
+    <div class="panel-section">
+      <div class="section-label">Plan View</div>
+      <button class="btn" onclick="document.getElementById('pdf-input').click()">
+        📄 Load PDF Plan View
+      </button>
+      <input type="file" id="pdf-input" accept=".pdf,image/*" style="display:none" onchange="loadPlanFile(this)">
+      <div id="pdf-status" class="notice" style="margin-top:8px">No plan loaded</div>
+      <div id="pdf-controls" style="display:none; margin-top:8px;">
+        <label>Plan Opacity</label>
+        <div class="row">
+          <input type="range" id="pdf-opacity" min="0" max="100" value="65" oninput="updatePdfOpacity(this.value)">
+          <span id="pdf-opacity-val" style="font-size:11px;color:var(--muted);min-width:30px">65%</span>
+        </div>
+        <label>Plan Scale (px per foot)</label>
+        <div class="row">
+          <input type="number" id="pdf-scale" value="2" min="0.1" max="50" step="0.1" oninput="updateScale()">
+          <span style="font-size:11px;color:var(--muted)">px/ft</span>
+        </div>
+        <label>Plan Offset X / Y</label>
+        <div class="row">
+          <input type="number" id="pdf-x" value="0" style="width:80px" oninput="updatePdfTransform()">
+          <input type="number" id="pdf-y" value="0" style="width:80px" oninput="updatePdfTransform()">
+        </div>
+        <label>Plan Rotation (°)</label>
+        <input type="number" id="pdf-rot" value="0" min="-180" max="180" oninput="updatePdfTransform()">
+      </div>
+    </div>
+
+    <!-- Satellite Map -->
+    <div class="panel-section">
+      <div class="section-label">Satellite Layer</div>
+      <label>Site Address / Coordinates</label>
+      <div class="row">
+        <input type="text" id="map-addr" placeholder="Lat, Lng or address" style="flex:1">
+        <button class="btn" style="width:auto;padding:6px 10px" onclick="loadMap()">GO</button>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn" onclick="toggleSatellite()" id="sat-btn">🛰 Show Satellite</button>
+      </div>
+      <label style="margin-top:8px">Google Maps API Key (optional)</label>
+      <input type="text" id="maps-key" placeholder="AIza... (enables real satellite)">
+      <button class="btn" style="margin-top:6px" onclick="initGoogleMap()">Load Google Maps</button>
+      <div id="map-status" class="notice" style="margin-top:8px">Using OpenStreetMap (no key needed)</div>
+    </div>
+
+    <!-- Crane Library -->
+    <div class="panel-section">
+      <div class="section-label">Crane Library</div>
+      <label>Model</label>
+      <select id="crane-model" onchange="updateCranePreset()">
+        <optgroup label="Crawler Cranes">
+          <option value="LR1300">Liebherr LR 1300 — 300t</option>
+          <option value="LR1750">Liebherr LR 1750 — 750t</option>
+          <option value="LR11000">Liebherr LR 11000 — 1000t</option>
+          <option value="CAT6015B">Cat 6015B — 140t</option>
+          <option value="CKE2500G">Manitowoc CKE-2500G — 250t</option>
+          <option value="MLC300">Manitowoc MLC300 — 300t</option>
+          <option value="MLC650">Manitowoc MLC650 — 650t</option>
+          <option value="CUSTOM">Custom...</option>
+        </optgroup>
+      </select>
+      <div id="crane-custom-fields">
+        <label>Max Boom Radius (ft)</label>
+        <input type="number" id="crane-radius" value="180" min="10" max="1000">
+        <label>Max Lift Capacity (tons)</label>
+        <input type="number" id="crane-capacity" value="300" min="1" max="2000">
+        <label>Restricted Zone Radius (ft)</label>
+        <input type="number" id="crane-restricted" value="80" min="0" max="500">
+        <label>Body Width (ft)</label>
+        <input type="number" id="crane-body-w" value="22" min="4" max="80">
+        <label>Body Length (ft)</label>
+        <input type="number" id="crane-body-l" value="40" min="8" max="120">
+      </div>
+      <label style="margin-top:8px">Color</label>
+      <input type="color" id="crane-color" value="#f5a623" style="width:100%;height:28px;cursor:pointer;border:none;border-radius:4px;background:none">
+      <button class="btn primary" style="margin-top:10px" onclick="addCrane()">
+        + Place Crane on Canvas
+      </button>
+      <div class="notice" style="margin-top:6px">Click canvas to place crane after clicking Place</div>
+    </div>
+
+    <!-- Placed Cranes -->
+    <div class="panel-section">
+      <div class="section-label">Placed Cranes</div>
+      <div id="crane-list"><div class="notice">No cranes placed yet</div></div>
+      <button class="btn danger" style="margin-top:8px" onclick="clearAllCranes()">Clear All Cranes</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="panel-section">
+      <div class="section-label">Coverage Stats</div>
+      <div id="stats-panel">
+        <div class="stat-row"><span class="stat-key">Cranes placed</span><span class="stat-val" id="stat-count">0</span></div>
+        <div class="stat-row"><span class="stat-key">Coverage overlap</span><span class="stat-val" id="stat-overlap">—</span></div>
+        <div class="stat-row"><span class="stat-key">Selected radius</span><span class="stat-val" id="stat-radius">—</span></div>
+        <div class="stat-row"><span class="stat-key">Scale</span><span class="stat-val" id="stat-scale">2 px/ft</span></div>
+      </div>
+    </div>
+
+    <!-- Export -->
+    <div class="panel-section">
+      <div class="section-label">Export</div>
+      <button class="btn" onclick="exportPNG()">📸 Export PNG Snapshot</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Main Canvas Area -->
+<div id="main">
+  <div id="drop-overlay">Drop PDF or Image Plan Here</div>
+
+  <!-- Tile map layer -->
+  <div id="tile-map" style="position:absolute;inset:0;z-index:0;overflow:hidden;background:#1a1e2e"></div>
+
+  <!-- Google Maps iframe layer (shown when API key provided) -->
+  <div id="google-map-wrap" style="position:absolute;inset:0;z-index:0;display:none"></div>
+
+  <!-- PDF plan overlay -->
+  <div id="pdf-layer" style="position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden">
+    <canvas id="pdf-render" style="position:absolute;transform-origin:top left"></canvas>
+  </div>
+
+  <!-- Main drawing canvas -->
+  <canvas id="canvas" style="position:absolute;inset:0;z-index:3"></canvas>
+
+  <div class="map-hint" id="map-hint">
+    <h2>// CRANE PLANNER</h2>
+    <p>Load a PDF plan or enter site coordinates to begin.<br>Add cranes from the sidebar, then click canvas to place.</p>
+  </div>
+
+  <div id="opacity-bar">
+    <div class="label">// LAYERS</div>
+    <div style="font-size:10px;color:var(--muted);margin-top:2px" id="layer-info">Satellite: OFF | Plan: —</div>
+  </div>
+
+  <div id="coords">X: — Y: —</div>
+  <div id="scale-display">Scale: 2 px/ft</div>
+
+  <div id="toolbar">
+    <button class="tool-btn active" id="tool-select" onclick="setTool('select')">SELECT</button>
+    <button class="tool-btn" id="tool-move" onclick="setTool('move')">MOVE PLAN</button>
+    <div class="tool-sep"></div>
+    <button class="tool-btn" id="tool-zoom-in" onclick="zoomIn()">ZOOM +</button>
+    <button class="tool-btn" id="tool-zoom-out" onclick="zoomOut()">ZOOM −</button>
+    <button class="tool-btn" onclick="resetView()">RESET</button>
+    <div class="tool-sep"></div>
+    <button class="tool-btn" onclick="toggleGrid()" id="grid-btn">GRID</button>
+    <button class="tool-btn" onclick="toggleRadiusLabels()" id="label-btn">LABELS</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+const state = {
+  cranes: [],
+  selectedCrane: null,
+  tool: 'select',
+  placing: false,
+  dragging: false,
+  dragStartX: 0,
+  dragStartY: 0,
+  viewX: 0,
+  viewY: 0,
+  zoom: 1,
+  scale: 2, // px per foot
+  showGrid: false,
+  showLabels: true,
+  satelliteOn: false,
+  tileZoom: 17,
+  tileLat: 41.07, // Fort Wayne default
+  tileLng: -85.13,
+  pdf: null,
+  pdfOpacity: 0.65,
+  pdfX: 0,
+  pdfY: 0,
+  pdfRot: 0,
+  pdfScale: 1,
+  mapLoaded: false
+};
+
+const CRANE_PRESETS = {
+  LR1300:  { radius:200, capacity:300, restricted:90,  bodyW:22, bodyL:45 },
+  LR1750:  { radius:270, capacity:750, restricted:120, bodyW:28, bodyL:55 },
+  LR11000: { radius:350, capacity:1000,restricted:150, bodyW:36, bodyL:70 },
+  CAT6015B:{ radius:120, capacity:140, restricted:55,  bodyW:18, bodyL:34 },
+  CKE2500G:{ radius:180, capacity:250, restricted:80,  bodyW:20, bodyL:42 },
+  MLC300:  { radius:200, capacity:300, restricted:90,  bodyW:22, bodyL:44 },
+  MLC650:  { radius:260, capacity:650, restricted:130, bodyW:30, bodyL:60 },
+  CUSTOM:  { radius:150, capacity:200, restricted:70,  bodyW:20, bodyL:40 },
+};
+
+let pendingCraneSpec = null;
+let planPanning = false;
+let planPanStart = {x:0,y:0};
+
+// ─── Canvas Setup ─────────────────────────────────────────────────────────────
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const main = document.getElementById('main');
+  canvas.width = main.offsetWidth;
+  canvas.height = main.offsetHeight;
+  drawAll();
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// ─── Crane Presets ────────────────────────────────────────────────────────────
+function updateCranePreset() {
+  const key = document.getElementById('crane-model').value;
+  const p = CRANE_PRESETS[key];
+  if (!p) return;
+  document.getElementById('crane-radius').value = p.radius;
+  document.getElementById('crane-capacity').value = p.capacity;
+  document.getElementById('crane-restricted').value = p.restricted;
+  document.getElementById('crane-body-w').value = p.bodyW;
+  document.getElementById('crane-body-l').value = p.bodyL;
+}
+updateCranePreset();
+
+// ─── Add / Place Crane ────────────────────────────────────────────────────────
+const COLORS = ['#f5a623','#3b82f6','#22c55e','#ef4444','#a855f7','#06b6d4','#f97316','#ec4899'];
+let colorIdx = 0;
+
+function addCrane() {
+  const model = document.getElementById('crane-model').value;
+  const radius    = parseFloat(document.getElementById('crane-radius').value);
+  const capacity  = parseFloat(document.getElementById('crane-capacity').value);
+  const restricted= parseFloat(document.getElementById('crane-restricted').value);
+  const bodyW     = parseFloat(document.getElementById('crane-body-w').value);
+  const bodyL     = parseFloat(document.getElementById('crane-body-l').value);
+  const color     = document.getElementById('crane-color').value;
+
+  pendingCraneSpec = { model, radius, capacity, restricted, bodyW, bodyL, color,
+    id: Date.now(), name: model + ' #' + (state.cranes.length+1) };
+  state.placing = true;
+  canvas.style.cursor = 'crosshair';
+  setTool('select');
+  document.getElementById('map-hint').style.display = 'none';
+}
+
+function placeCrane(cx, cy) {
+  if (!pendingCraneSpec) return;
+  const worldX = (cx - state.viewX) / state.zoom;
+  const worldY = (cy - state.viewY) / state.zoom;
+  const crane = { ...pendingCraneSpec, x: worldX, y: worldY, rotation: 0 };
+  state.cranes.push(crane);
+  state.selectedCrane = crane.id;
+  pendingCraneSpec = null;
+  state.placing = false;
+  canvas.style.cursor = 'default';
+  document.getElementById('crane-color').value = COLORS[(++colorIdx) % COLORS.length];
+  renderCraneList();
+  updateStats();
+  drawAll();
+}
+
+// ─── Tile Map (OpenStreetMap) ─────────────────────────────────────────────────
+function deg2tile(lat, lng, z) {
+  const n = 2**z;
+  const x = Math.floor((lng+180)/360*n);
+  const y = Math.floor((1 - Math.log(Math.tan(lat*Math.PI/180) + 1/Math.cos(lat*Math.PI/180))/Math.PI)/2 * n);
+  return {x, y};
+}
+
+function loadTileMap() {
+  const wrap = document.getElementById('tile-map');
+  wrap.innerHTML = '';
+  if (!state.satelliteOn) { wrap.style.background = '#1a1e2e'; return; }
+
+  const lat = state.tileLat, lng = state.tileLng, z = state.tileZoom;
+  const center = deg2tile(lat, lng, z);
+  const W = canvas.width, H = canvas.height;
+  const tileSize = 256;
+  const cols = Math.ceil(W/tileSize) + 2;
+  const rows = Math.ceil(H/tileSize) + 2;
+
+  // Pixel offset of center tile
+  const fracX = ((lng+180)/360*(2**z)) - center.x;
+  const fracY = ((1 - Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*(2**z)) - center.y;
+  const offsetX = W/2 - fracX*tileSize;
+  const offsetY = H/2 - fracY*tileSize;
+
+  const startTileX = center.x - Math.floor(cols/2);
+  const startTileY = center.y - Math.floor(rows/2);
+
+  wrap.style.background = '#334';
+  for (let r=0; r<rows; r++) {
+    for (let c=0; c<cols; c++) {
+      const tx = startTileX + c;
+      const ty = startTileY + r;
+      const img = document.createElement('img');
+      // Use OSM satellite-ish via ESRI World Imagery
+      img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`;
+      img.style.cssText = `position:absolute;width:${tileSize}px;height:${tileSize}px;left:${offsetX+(c-Math.floor(cols/2))*tileSize}px;top:${offsetY+(r-Math.floor(rows/2))*tileSize}px;image-rendering:crisp-edges;`;
+      img.crossOrigin = 'anonymous';
+      wrap.appendChild(img);
+    }
+  }
+  document.getElementById('layer-info').textContent = `Satellite: ON (ESRI) | Plan: ${state.pdf?'Loaded':'—'}`;
+}
+
+function toggleSatellite() {
+  state.satelliteOn = !state.satelliteOn;
+  const btn = document.getElementById('sat-btn');
+  btn.textContent = state.satelliteOn ? '🛰 Hide Satellite' : '🛰 Show Satellite';
+  loadTileMap();
+}
+
+function loadMap() {
+  const addr = document.getElementById('map-addr').value.trim();
+  if (!addr) return;
+  // Parse lat,lng
+  const m = addr.match(/([-\d.]+)\s*,\s*([-\d.]+)/);
+  if (m) {
+    state.tileLat = parseFloat(m[1]);
+    state.tileLng = parseFloat(m[2]);
+    document.getElementById('map-status').textContent = `📍 ${state.tileLat.toFixed(5)}, ${state.tileLng.toFixed(5)}`;
+  } else {
+    // Geocode via Nominatim
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(addr)}`)
+      .then(r=>r.json()).then(data=>{
+        if (data && data[0]) {
+          state.tileLat = parseFloat(data[0].lat);
+          state.tileLng = parseFloat(data[0].lon);
+          document.getElementById('map-status').textContent = `📍 ${data[0].display_name.slice(0,40)}...`;
+          if (state.satelliteOn) loadTileMap();
+        } else {
+          document.getElementById('map-status').textContent = '⚠ Address not found';
+        }
+      }).catch(()=>{ document.getElementById('map-status').textContent = '⚠ Geocode failed (use lat,lng)'; });
+    return;
+  }
+  if (state.satelliteOn) loadTileMap();
+}
+
+function initGoogleMap() {
+  const key = document.getElementById('maps-key').value.trim();
+  if (!key) { alert('Enter a Google Maps API key first.'); return; }
+  const lat = state.tileLat, lng = state.tileLng;
+  const wrap = document.getElementById('google-map-wrap');
+  wrap.style.display = 'block';
+  wrap.innerHTML = `<iframe src="https://www.google.com/maps/embed/v1/view?key=${key}&center=${lat},${lng}&zoom=17&maptype=satellite"
+    style="position:absolute;inset:0;width:100%;height:100%;border:none" allowfullscreen></iframe>`;
+  document.getElementById('map-status').textContent = '🗺 Google Maps loaded (satellite)';
+}
+
+// ─── PDF Loading ──────────────────────────────────────────────────────────────
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+async function loadPlanFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const el = document.getElementById('pdf-status');
+  el.textContent = 'Loading...';
+
+  if (file.type === 'application/pdf') {
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data: buf}).promise;
+    const page = await pdf.getPage(1);
+    const vp = page.getViewport({scale: 2});
+    const offscreen = document.createElement('canvas');
+    offscreen.width = vp.width;
+    offscreen.height = vp.height;
+    await page.render({canvasContext: offscreen.getContext('2d'), viewport: vp}).promise;
+    renderPdfCanvas(offscreen, file.name);
+  } else if (file.type.startsWith('image/')) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const offscreen = document.createElement('canvas');
+      offscreen.width = img.width; offscreen.height = img.height;
+      offscreen.getContext('2d').drawImage(img, 0, 0);
+      renderPdfCanvas(offscreen, file.name);
+    };
+    img.src = url;
+  }
+}
+
+function renderPdfCanvas(offscreen, name) {
+  state.pdf = offscreen;
+  document.getElementById('pdf-status').textContent = `✓ ${name} (${offscreen.width}×${offscreen.height}px)`;
+  document.getElementById('pdf-controls').style.display = 'block';
+  document.getElementById('map-hint').style.display = 'none';
+  drawAll();
+}
+
+function updatePdfOpacity(v) {
+  state.pdfOpacity = v/100;
+  document.getElementById('pdf-opacity-val').textContent = v + '%';
+  drawAll();
+}
+
+function updatePdfTransform() {
+  state.pdfX = parseFloat(document.getElementById('pdf-x').value)||0;
+  state.pdfY = parseFloat(document.getElementById('pdf-y').value)||0;
+  state.pdfRot = parseFloat(document.getElementById('pdf-rot').value)||0;
+  drawAll();
+}
+
+function updateScale() {
+  state.scale = parseFloat(document.getElementById('pdf-scale').value)||2;
+  document.getElementById('stat-scale').textContent = state.scale + ' px/ft';
+  document.getElementById('scale-display').textContent = `Scale: ${state.scale} px/ft`;
+  drawAll();
+}
+
+// ─── Main Draw ────────────────────────────────────────────────────────────────
+function drawAll() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.translate(state.viewX, state.viewY);
+  ctx.scale(state.zoom, state.zoom);
+
+  if (state.showGrid) drawGrid(W, H);
+  if (state.pdf) drawPlan();
+  drawCranes();
+
+  ctx.restore();
+}
+
+function drawGrid(W, H) {
+  const step = state.scale * 10; // 10 ft grid
+  const offX = (-state.viewX / state.zoom) % step;
+  const offY = (-state.viewY / state.zoom) % step;
+  const startX = -offX - step;
+  const startY = -offY - step;
+  const endX = W / state.zoom + step;
+  const endY = H / state.zoom + step;
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 0.5 / state.zoom;
+  for (let x = startX; x < endX; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, startY); ctx.lineTo(x, endY); ctx.stroke();
+  }
+  for (let y = startY; y < endY; y += step) {
+    ctx.beginPath(); ctx.moveTo(startX, y); ctx.lineTo(endX, y); ctx.stroke();
+  }
+  // Heavier lines every 100ft
+  const step2 = state.scale * 100;
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1 / state.zoom;
+  const offX2 = (-state.viewX/state.zoom) % step2;
+  const offY2 = (-state.viewY/state.zoom) % step2;
+  for (let x = -offX2 - step2; x < endX; x += step2) {
+    ctx.beginPath(); ctx.moveTo(x, startY); ctx.lineTo(x, endY); ctx.stroke();
+  }
+  for (let y = -offY2 - step2; y < endY; y += step2) {
+    ctx.beginPath(); ctx.moveTo(startX, y); ctx.lineTo(endX, y); ctx.stroke();
+  }
+}
+
+function drawPlan() {
+  const pdf = state.pdf;
+  ctx.save();
+  ctx.translate(state.pdfX, state.pdfY);
+  ctx.rotate(state.pdfRot * Math.PI / 180);
+  ctx.globalAlpha = state.pdfOpacity;
+  ctx.drawImage(pdf, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawCranes() {
+  state.cranes.forEach(crane => {
+    const s = state.scale;
+    const r  = crane.radius     * s;
+    const rr = crane.restricted * s;
+    const bw = crane.bodyW      * s;
+    const bl = crane.bodyL      * s;
+    const cx = crane.x, cy = crane.y;
+    const isSelected = crane.id === state.selectedCrane;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(crane.rotation * Math.PI / 180);
+
+    // Full radius circle
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI*2);
+    ctx.strokeStyle = crane.color;
+    ctx.lineWidth = (isSelected ? 2 : 1.5) / state.zoom;
+    ctx.globalAlpha = 0.5;
+    ctx.stroke();
+    ctx.fillStyle = crane.color;
+    ctx.globalAlpha = 0.06;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Restricted zone
+    ctx.beginPath();
+    ctx.arc(0, 0, rr, 0, Math.PI*2);
+    ctx.strokeStyle = '#ef4444';
+    ctx.setLineDash([6/state.zoom, 4/state.zoom]);
+    ctx.lineWidth = 1.5 / state.zoom;
+    ctx.globalAlpha = 0.7;
+    ctx.stroke();
+    ctx.fillStyle = '#ef4444';
+    ctx.globalAlpha = 0.08;
+    ctx.fill();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+
+    // Crane body rectangle
+    ctx.fillStyle = crane.color;
+    ctx.globalAlpha = 0.9;
+    ctx.fillRect(-bw/2, -bl/2, bw, bl);
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1 / state.zoom;
+    ctx.strokeRect(-bw/2, -bl/2, bw, bl);
+
+    // Direction arrow (boom direction)
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2 / state.zoom;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -bl*0.6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-4/state.zoom, -bl*0.45);
+    ctx.lineTo(0, -bl*0.6);
+    ctx.lineTo(4/state.zoom, -bl*0.45);
+    ctx.stroke();
+
+    // Cross-hair center
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1 / state.zoom;
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(-8/state.zoom, 0); ctx.lineTo(8/state.zoom, 0);
+    ctx.moveTo(0, -8/state.zoom); ctx.lineTo(0, 8/state.zoom);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Selection ring
+    if (isSelected) {
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(bw,bl)*0.7, 0, Math.PI*2);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5 / state.zoom;
+      ctx.globalAlpha = 0.4;
+      ctx.setLineDash([4/state.zoom, 4/state.zoom]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+
+    // Labels
+    if (state.showLabels) {
+      const lw = 1/state.zoom;
+      ctx.font = `${Math.max(10, 12/state.zoom)}px "IBM Plex Mono"`;
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.globalAlpha = 0.9;
+      ctx.fillText(crane.name, 0, -r - 8/state.zoom);
+      ctx.font = `${Math.max(8, 10/state.zoom)}px "IBM Plex Mono"`;
+      ctx.fillStyle = crane.color;
+      ctx.fillText(`${crane.radius}ft boom`, 0, r + 16/state.zoom);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillText(`${crane.restricted}ft excl.`, 0, r + 28/state.zoom);
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+  });
+}
+
+// ─── Interaction ──────────────────────────────────────────────────────────────
+let isPanning = false, panStart = {x:0,y:0}, panViewStart = {x:0,y:0};
+let isDraggingCrane = false, dragCrane = null, dragOff = {x:0,y:0};
+let isRotatingCrane = false, rotStart = 0, rotCraneStart = 0;
+let rightDown = false;
+
+canvas.addEventListener('mousedown', e => {
+  const wx = (e.offsetX - state.viewX) / state.zoom;
+  const wy = (e.offsetY - state.viewY) / state.zoom;
+
+  if (e.button === 2) { // Right click = pan
+    rightDown = true;
+    isPanning = true;
+    panStart = {x:e.clientX, y:e.clientY};
+    panViewStart = {x:state.viewX, y:state.viewY};
+    canvas.style.cursor = 'grabbing';
+    return;
+  }
+
+  if (state.placing) {
+    placeCrane(e.offsetX, e.offsetY);
+    return;
+  }
+
+  if (state.tool === 'move') {
+    planPanning = true;
+    planPanStart = {x: e.offsetX - state.pdfX * state.zoom - state.viewX,
+                    y: e.offsetY - state.pdfY * state.zoom - state.viewY};
+    return;
+  }
+
+  // Select or drag crane
+  const hit = hitTestCrane(wx, wy);
+  if (hit) {
+    state.selectedCrane = hit.id;
+    // Check if close to edge = rotate
+    const dx = wx - hit.x, dy = wy - hit.y;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    const s = state.scale;
+    const bodyR = Math.max(hit.bodyW, hit.bodyL) * s / 2;
+    if (dist > bodyR * 0.7 && dist < bodyR * 1.5) {
+      isRotatingCrane = true;
+      rotStart = Math.atan2(dy, dx) * 180/Math.PI;
+      rotCraneStart = hit.rotation;
+      dragCrane = hit;
+    } else {
+      isDraggingCrane = true;
+      dragCrane = hit;
+      dragOff = {x: wx - hit.x, y: wy - hit.y};
+    }
+    renderCraneList();
+    updateStats();
+    drawAll();
+  } else {
+    state.selectedCrane = null;
+    renderCraneList();
+    drawAll();
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  const wx = (e.offsetX - state.viewX) / state.zoom;
+  const wy = (e.offsetY - state.viewY) / state.zoom;
+  document.getElementById('coords').textContent =
+    `X: ${Math.round(wx/state.scale)}ft  Y: ${Math.round(wy/state.scale)}ft`;
+
+  if (rightDown && isPanning) {
+    state.viewX = panViewStart.x + (e.clientX - panStart.x);
+    state.viewY = panViewStart.y + (e.clientY - panStart.y);
+    drawAll();
+    loadTileMap();
+    return;
+  }
+
+  if (planPanning) {
+    state.pdfX = (e.offsetX - state.viewX - planPanStart.x) / state.zoom;
+    state.pdfY = (e.offsetY - state.viewY - planPanStart.y) / state.zoom;
+    document.getElementById('pdf-x').value = Math.round(state.pdfX);
+    document.getElementById('pdf-y').value = Math.round(state.pdfY);
+    drawAll(); return;
+  }
+
+  if (isDraggingCrane && dragCrane) {
+    dragCrane.x = wx - dragOff.x;
+    dragCrane.y = wy - dragOff.y;
+    drawAll(); updateStats(); return;
+  }
+
+  if (isRotatingCrane && dragCrane) {
+    const angle = Math.atan2(wy - dragCrane.y, wx - dragCrane.x) * 180/Math.PI;
+    dragCrane.rotation = rotCraneStart + (angle - rotStart);
+    drawAll(); return;
+  }
+
+  // Cursor feedback
+  const hit = hitTestCrane(wx, wy);
+  if (state.placing) canvas.style.cursor = 'crosshair';
+  else if (state.tool === 'move') canvas.style.cursor = 'move';
+  else canvas.style.cursor = hit ? 'grab' : 'default';
+});
+
+canvas.addEventListener('mouseup', e => {
+  if (e.button === 2) { rightDown = false; isPanning = false; canvas.style.cursor = 'default'; return; }
+  isDraggingCrane = false;
+  isRotatingCrane = false;
+  planPanning = false;
+  dragCrane = null;
+  if (canvas.style.cursor === 'grabbing') canvas.style.cursor = 'default';
+});
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.1 : 0.9;
+  const ox = e.offsetX, oy = e.offsetY;
+  state.viewX = ox - (ox - state.viewX) * factor;
+  state.viewY = oy - (oy - state.viewY) * factor;
+  state.zoom *= factor;
+  state.zoom = Math.min(Math.max(state.zoom, 0.05), 20);
+  drawAll();
+}, {passive: false});
+
+// Touch support for mobile
+let lastTouchDist = 0;
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    lastTouchDist = Math.sqrt(dx*dx+dy*dy);
+  }
+});
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    const factor = dist / lastTouchDist;
+    state.zoom *= factor;
+    state.zoom = Math.min(Math.max(state.zoom, 0.05), 20);
+    lastTouchDist = dist;
+    drawAll();
+  }
+}, {passive:false});
+
+// ─── Drag & Drop PDF ─────────────────────────────────────────────────────────
+const mainEl = document.getElementById('main');
+mainEl.addEventListener('dragover', e => {
+  e.preventDefault();
+  document.getElementById('drop-overlay').style.display = 'flex';
+});
+mainEl.addEventListener('dragleave', () => {
+  document.getElementById('drop-overlay').style.display = 'none';
+});
+mainEl.addEventListener('drop', e => {
+  e.preventDefault();
+  document.getElementById('drop-overlay').style.display = 'none';
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    const fakeInput = {files: [file]};
+    loadPlanFile(fakeInput);
+  }
+});
+
+// ─── Hit Test ─────────────────────────────────────────────────────────────────
+function hitTestCrane(wx, wy) {
+  for (let i = state.cranes.length-1; i >= 0; i--) {
+    const c = state.cranes[i];
+    const dx = wx - c.x, dy = wy - c.y;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    if (dist < Math.max(c.bodyW, c.bodyL) * state.scale) return c;
+  }
+  return null;
+}
+
+// ─── Tools / Controls ─────────────────────────────────────────────────────────
+function setTool(t) {
+  state.tool = t;
+  ['select','move'].forEach(id => {
+    const btn = document.getElementById('tool-'+id);
+    if (btn) btn.classList.toggle('active', id === t);
+  });
+}
+
+function zoomIn()  { state.zoom = Math.min(state.zoom*1.25, 20); drawAll(); }
+function zoomOut() { state.zoom = Math.max(state.zoom*0.8, 0.05); drawAll(); }
+function resetView() { state.viewX=0; state.viewY=0; state.zoom=1; drawAll(); }
+function toggleGrid() {
+  state.showGrid = !state.showGrid;
+  document.getElementById('grid-btn').classList.toggle('active', state.showGrid);
+  drawAll();
+}
+function toggleRadiusLabels() {
+  state.showLabels = !state.showLabels;
+  document.getElementById('label-btn').classList.toggle('active', state.showLabels);
+  drawAll();
+}
+
+// ─── Crane List UI ────────────────────────────────────────────────────────────
+function renderCraneList() {
+  const el = document.getElementById('crane-list');
+  if (!state.cranes.length) { el.innerHTML = '<div class="notice">No cranes placed yet</div>'; return; }
+  el.innerHTML = '';
+  state.cranes.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'crane-list-item' + (c.id===state.selectedCrane?' selected':'');
+    div.innerHTML = `
+      <div class="crane-dot" style="background:${c.color}"></div>
+      <div class="crane-info">
+        <div class="crane-name">${c.name}</div>
+        <div class="crane-sub">${c.radius}ft boom · ${c.capacity}t · excl. ${c.restricted}ft</div>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <input type="number" value="${Math.round(c.rotation)}" min="-180" max="180"
+            title="Rotation °" style="width:56px;padding:3px 5px;font-size:10px"
+            onchange="rotateCrane(${c.id}, this.value)">
+          <span style="font-size:10px;color:var(--muted);align-self:center">° rot</span>
+        </div>
+      </div>
+      <span class="crane-del" onclick="deleteCrane(${c.id})" title="Remove">✕</span>`;
+    div.querySelector('.crane-info').addEventListener('click', () => {
+      state.selectedCrane = c.id;
+      updateStats();
+      renderCraneList();
+      drawAll();
+    });
+    el.appendChild(div);
+  });
+}
+
+function rotateCrane(id, val) {
+  const c = state.cranes.find(x=>x.id===id);
+  if (c) { c.rotation = parseFloat(val)||0; drawAll(); }
+}
+
+function deleteCrane(id) {
+  state.cranes = state.cranes.filter(c=>c.id!==id);
+  if (state.selectedCrane===id) state.selectedCrane=null;
+  renderCraneList(); updateStats(); drawAll();
+}
+
+function clearAllCranes() {
+  if (!confirm('Remove all placed cranes?')) return;
+  state.cranes = [];
+  state.selectedCrane = null;
+  renderCraneList(); updateStats(); drawAll();
+}
+
+// ─── Stats ────────────────────────────────────────────────────────────────────
+function updateStats() {
+  document.getElementById('stat-count').textContent = state.cranes.length;
+  if (state.selectedCrane) {
+    const c = state.cranes.find(x=>x.id===state.selectedCrane);
+    if (c) document.getElementById('stat-radius').textContent = c.radius+'ft';
+  } else {
+    document.getElementById('stat-radius').textContent = '—';
+  }
+  // Simple overlap check
+  let overlaps = 0;
+  for (let i=0;i<state.cranes.length;i++) {
+    for (let j=i+1;j<state.cranes.length;j++) {
+      const a=state.cranes[i],b=state.cranes[j];
+      const dx=a.x-b.x,dy=a.y-b.y;
+      const dist=Math.sqrt(dx*dx+dy*dy)/state.scale;
+      if (dist < a.radius+b.radius) overlaps++;
+    }
+  }
+  document.getElementById('stat-overlap').textContent = overlaps ? `${overlaps} pair(s)` : 'None';
+}
+
+// ─── Export ───────────────────────────────────────────────────────────────────
+function exportPNG() {
+  const link = document.createElement('a');
+  link.download = 'crane-plan-export.png';
+  // Composite: tile map bg + crane canvas
+  const out = document.createElement('canvas');
+  out.width = canvas.width; out.height = canvas.height;
+  const octx = out.getContext('2d');
+  // Fill bg
+  octx.fillStyle = '#0f1117';
+  octx.fillRect(0,0,out.width,out.height);
+  // Crane layer
+  octx.drawImage(canvas, 0, 0);
+  link.href = out.toDataURL('image/png');
+  link.click();
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+drawAll();
+</script>
+</body>
+</html>
